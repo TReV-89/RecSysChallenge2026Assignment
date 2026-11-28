@@ -79,7 +79,7 @@ class RecommendationResponse(StrictModel):
     recommendations: list[Recommendation]
     neighbors: list[Neighbor]
     notices: list[str]
-    mode: Literal["groq", "openrouter", "fallback"]
+    mode: Literal["groq", "openrouter", "ollama", "fallback"]
 
 
 class TrackExplanation(StrictModel):

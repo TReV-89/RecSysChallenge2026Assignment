@@ -11,6 +11,7 @@ from music_recommender.agent import (
 )
 from music_recommender.config import Settings
 from music_recommender.evaluation.openrouter import require_turn_budget
+from music_recommender.schemas import RecommendationResponse
 
 
 def test_explanation_llm_falls_back_to_main_loop_without_a_second_key(monkeypatch):
@@ -61,6 +62,16 @@ def test_ollama_client_uses_the_local_openai_compatible_endpoint():
     assert llm.max_retries == 0
     assert llm.extra_body == {"think": False}
     assert settings.model_name == "qwen3:1.7b"
+
+
+def test_recommendation_response_accepts_ollama_mode():
+    response = RecommendationResponse(
+        recommendations=[],
+        neighbors=[],
+        notices=[],
+        mode="ollama",
+    )
+    assert response.mode == "ollama"
 
 
 def test_explanation_llm_uses_a_dedicated_openrouter_client_when_configured(monkeypatch):
