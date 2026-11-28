@@ -17,7 +17,7 @@ class Settings(BaseModel):
     explanation_provider: Literal["same", "openrouter"] = "openrouter"
     openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     openrouter_output_method: str = "function_calling"
-    ollama_model: str = "qwen3:4b"
+    ollama_model: str = "qwen3:1.7b"
     ollama_base_url: str = "http://localhost:11434/v1"
     output_method: str = "json_schema"
     embedding_model: str = "Qwen/Qwen3-Embedding-0.6B"
@@ -65,7 +65,7 @@ class Settings(BaseModel):
             or os.getenv("OPEN_ROUTER_MODEL")
             or "nvidia/nemotron-3-ultra-550b-a55b:free",
             openrouter_output_method=os.getenv("OPENROUTER_OUTPUT_METHOD") or "function_calling",
-            ollama_model=os.getenv("OLLAMA_MODEL", "qwen3:4b"),
+            ollama_model=os.getenv("OLLAMA_MODEL", "qwen3:1.7b"),
             ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
             groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             groq_reasoning_effort=os.getenv("GROQ_REASONING_EFFORT") or None,

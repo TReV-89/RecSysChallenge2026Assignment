@@ -262,7 +262,7 @@ and verify it is listed:
 
 ```powershell
 $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
-& $ollama pull qwen3:4b
+& $ollama pull qwen3:1.7b
 & $ollama list
 ```
 
@@ -270,7 +270,7 @@ Then run a separate three-turn pilot. Use a new output folder because Ollama and
 Groq predictions are different experiments:
 
 ```powershell
-$evaluationOutput = 'data/evaluations/workI-ollama-qwen3-4b-pilot'
+$evaluationOutput = 'data/evaluations/workI-ollama-qwen3-1.7b-pilot'
 
 .\.venv-stable\Scripts\python.exe -u -m music_recommender.evaluate `
   --sessions 1 `
@@ -287,7 +287,7 @@ $evaluationOutput = 'data/evaluations/workI-ollama-qwen3-4b-pilot'
   --output $evaluationOutput
 ```
 
-The default local model is `qwen3:4b`, configurable with `OLLAMA_MODEL`. Local
+The default local model is `qwen3:1.7b`, configurable with `OLLAMA_MODEL`. Local
 inference has no API quota, but it is slower and its scores must be reported
 separately from Groq. Qwen's optional hidden thinking is disabled for these
 bounded tool calls to keep laptop inference practical. Complete the pilot
