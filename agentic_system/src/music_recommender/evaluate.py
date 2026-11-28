@@ -304,9 +304,23 @@ def run(args):
                 "note": "Targets absent from the searchable index remain in evaluation and count as misses.",
             },
         )
-        for case in cases:
-            if case.key in completed:
-                continue
+        from tqdm.auto import tqdm
+
+        pending_cases = (case for case in cases if case.key not in completed)
+        progress = tqdm(
+            pending_cases,
+            total=len(cases),
+            initial=len(completed),
+            desc="Evaluating turns",
+            unit="turn",
+            dynamic_ncols=True,
+        )
+        for case in progress:
+            progress.set_postfix(
+                session=case.session_id,
+                turn=case.turn_number,
+                refresh=True,
+            )
             if args.mode == "openrouter" and settings.openrouter_model.endswith(":free"):
                 check_openrouter_allowance(
                     settings, output, len(predictions), len(cases)
@@ -531,7 +545,11 @@ def run(args):
                     "total_turns": len(cases),
                 },
             )
-            print(f"Completed {len(predictions)}/{len(cases)} turns ({row['mode']}).", flush=True)
+            progress.set_postfix(
+                mode=row["mode"],
+                remaining=len(cases) - len(predictions),
+                refresh=True,
+            )
             if args.delay:
                 time.sleep(args.delay)
     elif existing_manifest is None or existing_manifest["input_hash"] != digest(bundle):
