@@ -481,3 +481,25 @@ def test_local_fallback_response_uses_catalog_candidates():
     assert response.mode == "fallback"
     assert [item.track.track_id for item in response.recommendations] == ["quiet-track"]
     assert "Used local retrieval" in response.notices[-1]
+
+
+def test_explanation_template_only_rejects_non_explanation_fallbacks():
+    from music_recommender.evaluate import explanation_template_only
+    from music_recommender.schemas import Recommendation, RecommendationResponse, Track
+
+    recommendation = Recommendation(
+        track=Track(track_id="track-1", title="Song", artists=["Artist"], tags=[]),
+        score=1,
+        explanation="Catalog-grounded template.",
+        supporting_users=[],
+    )
+    response = RecommendationResponse(
+        recommendations=[recommendation],
+        neighbors=[],
+        notices=["Agent explanation unavailable (ValueError); used evidence templates."],
+        mode="fallback",
+    )
+    assert explanation_template_only(response)
+    assert not explanation_template_only(
+        response.model_copy(update={"notices": ["Agent tool loop unavailable."]})
+    )

@@ -125,6 +125,13 @@ def append_checkpoint(path: Path, row):
         os.fsync(stream.fileno())
 
 
+def explanation_template_only(response) -> bool:
+    """True when retrieval succeeded and only generated explanations fell back."""
+    return bool(response.recommendations) and bool(response.notices) and all(
+        notice.startswith("Agent explanation unavailable") for notice in response.notices
+    )
+
+
 def load_inputs(settings, output, count, seed):
     """Snapshot public evaluation inputs once, pinning both dataset revisions."""
     path = output / "inputs.json"
@@ -197,6 +204,7 @@ def run(args):
     settings = Settings.from_env()
     turns_per_session = getattr(args, "turns_per_session", 8)
     fallback_provider = getattr(args, "fallback_provider", "none")
+    allow_explanation_templates = getattr(args, "allow_explanation_templates", False)
     if not 1 <= turns_per_session <= 8:
         raise ValueError("Turn limit per session must be between 1 and 8.")
     settings.llm_provider = args.mode
@@ -271,6 +279,7 @@ def run(args):
             ),
             "settings": settings.model_dump(mode="json"),
             "allow_fallbacks": args.allow_fallbacks,
+            "allow_explanation_templates": allow_explanation_templates,
             "source_hash": source_hash,
             "catalog_identity": store.state("identity"),
             "catalog_counts": store.counts(),
@@ -500,7 +509,12 @@ def run(args):
                             ]
                         }
                     )
-            if response.mode == "fallback" and not args.allow_fallbacks:
+            explanation_templates = explanation_template_only(response)
+            if (
+                response.mode == "fallback"
+                and not args.allow_fallbacks
+                and not (allow_explanation_templates and explanation_templates)
+            ):
                 write_json(
                     output / "run_status.json",
                     {
@@ -532,6 +546,7 @@ def run(args):
                 ),
                 "mode": response.mode,
                 "notices": response.notices,
+                "explanation_templates": explanation_templates,
                 "seconds": round(time.monotonic() - started, 3),
             }
             validate_predictions([case], [row], catalog_ids)
@@ -703,6 +718,14 @@ def main():
         "--allow-fallbacks",
         action="store_true",
         help="Permit explicitly labeled mixed-mode results.",
+    )
+    parser.add_argument(
+        "--allow-explanation-templates",
+        action="store_true",
+        help=(
+            "Permit catalog-grounded template explanations when generation validation fails; "
+            "retrieval/provider fallbacks still stop the run."
+        ),
     )
     parser.add_argument(
         "--score-only",
