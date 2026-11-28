@@ -42,6 +42,12 @@ def test_react_budget_does_not_reduce_explanation_budget():
     assert llm.max_tokens == 4096
 
 
+def test_provider_call_delay_builds_a_shared_rate_limiter():
+    settings = Settings(provider_call_delay=30)
+    llm = create_llm(settings, "test-key")
+    assert llm.rate_limiter is not None
+
+
 def test_explanation_llm_uses_a_dedicated_openrouter_client_when_configured(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.setenv("OPEN_ROUTER_API_KEY", "second-key")

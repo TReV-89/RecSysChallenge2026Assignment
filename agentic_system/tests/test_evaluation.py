@@ -338,6 +338,7 @@ def test_runner_saves_resumes_and_scores_without_regenerating(monkeypatch, tmp_p
     run(args)
     assert built_settings[0].react_max_output_tokens == 512
     assert built_settings[0].max_output_tokens == 2048
+    assert built_settings[0].provider_call_delay == 60
     assert len(calls) == 8
     run(args)
     assert len(calls) == 8  # No regenerated provider calls on resume.

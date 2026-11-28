@@ -108,9 +108,10 @@ $evaluationOutput = 'data/evaluations/my-workI-pilot-01-three-turn'
   --fallback-provider none `
   --react-max-output-tokens 512 `
   --explanation-max-output-tokens 2048 `
+  --provider-call-delay 60 `
   --prepared-dir ../prepared-dataset-eda/data `
   --no-judge `
-  --delay 60 `
+  --delay 0 `
   --output $evaluationOutput
 ```
 
@@ -130,10 +131,12 @@ deduplicated, and scored by the deterministic ranker.
 This pilot evaluates only the first three turns of one sampled session; its score
 is a partial-session check, not a full eight-turn evaluation.
 
-`--delay 60` pauses between complete turns, not between every internal agent call.
-The ReAct agent can make several calls per turn, so pacing does not guarantee
-that provider rate limits will be avoided. There is also a pause after the final
-prediction before scoring. Wait for the scores and `status: complete`.
+`--provider-call-delay 60` spaces every generation call to the same provider,
+including the calls inside the ReAct loop and the explanation call. This is the
+main protection for Groq's token-per-minute quota. `--delay` is an optional extra
+pause between complete evaluation turns and is set to zero here to avoid double
+waiting. Pacing cannot increase daily request or token allowances. Wait for the
+scores and `status: complete`.
 
 ## 4. Check progress and read the results
 
@@ -259,7 +262,8 @@ of requests; there is no fixed three-call cost per turn.
 
 ## Troubleshooting
 
-- **RateLimitError:** with `--fallback-provider none`, the run checkpoints and
+- **RateLimitError:** keep `--provider-call-delay 60` for limited Groq accounts.
+  With `--fallback-provider none`, the run checkpoints and
   stops without spending OpenRouter quota. If OpenRouter fallback is explicitly
   enabled and its allowance is low, the run stops
   with its completed checkpoint; resume the same command after the allowance resets.

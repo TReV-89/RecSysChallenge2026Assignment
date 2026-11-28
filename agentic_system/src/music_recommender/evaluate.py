@@ -194,6 +194,7 @@ def run(args):
     # and OpenRouter clients built from these settings.
     settings.max_output_tokens = getattr(args, "explanation_max_output_tokens", 2048)
     settings.react_max_output_tokens = getattr(args, "react_max_output_tokens", 512)
+    settings.provider_call_delay = getattr(args, "provider_call_delay", 60)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     bundle = load_inputs(settings, output, args.sessions, args.seed)
@@ -650,6 +651,12 @@ def main():
         help="Output-token cap per optional judge call (default: 512).",
     )
     parser.add_argument(
+        "--provider-call-delay",
+        type=float,
+        default=60,
+        help="Minimum seconds between calls to the same generation provider (default: 60).",
+    )
+    parser.add_argument(
         "--delay", type=float, default=0, help="Seconds between recommendation turns."
     )
     parser.add_argument(
@@ -675,8 +682,8 @@ def main():
         help="Compute retrieval/diversity metrics only.",
     )
     args = parser.parse_args()
-    if args.sessions < 0 or args.delay < 0:
-        parser.error("Sessions and delay must be nonnegative.")
+    if args.sessions < 0 or args.delay < 0 or args.provider_call_delay < 0:
+        parser.error("Sessions and delays must be nonnegative.")
     if not 1 <= args.turns_per_session <= 8:
         parser.error("Turns per session must be between 1 and 8.")
     if args.react_max_output_tokens < 256:

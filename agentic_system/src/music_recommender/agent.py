@@ -65,6 +65,15 @@ def _recoverable_tool_error(exc: Exception, request) -> str | None:
 
 
 def create_llm(settings, api_key: str):
+    rate_limiter = None
+    if settings.provider_call_delay:
+        from langchain_core.rate_limiters import InMemoryRateLimiter
+
+        rate_limiter = InMemoryRateLimiter(
+            requests_per_second=1 / settings.provider_call_delay,
+            check_every_n_seconds=min(1, settings.provider_call_delay),
+            max_bucket_size=1,
+        )
     if settings.llm_provider == "openrouter":
         from langchain_openai import ChatOpenAI
 
@@ -76,6 +85,7 @@ def create_llm(settings, api_key: str):
             max_tokens=settings.max_output_tokens,
             timeout=120,
             max_retries=2,
+            rate_limiter=rate_limiter,
             use_responses_api=False,
             extra_body={"provider": {"require_parameters": True}},
         )
@@ -88,6 +98,7 @@ def create_llm(settings, api_key: str):
         max_tokens=settings.max_output_tokens,
         timeout=45,
         max_retries=2,
+        rate_limiter=rate_limiter,
         **(
             {"reasoning_effort": settings.groq_reasoning_effort}
             if settings.groq_reasoning_effort and settings.groq_model.startswith("openai/gpt-oss-")
