@@ -19,9 +19,22 @@ def digest(value) -> str:
 
 
 def write_json(path: Path, value):
+    """Atomic write with retries: on Windows, a brief external lock (antivirus,
+    OneDrive, an IDE file watcher) on a just-replaced small JSON file can make
+    os.replace raise PermissionError even though nothing is wrong with the data.
+    This file is rewritten on every single turn, so that window gets hit often
+    enough in practice to abort an otherwise-healthy multi-hour run.
+    """
     temporary = path.with_suffix(path.suffix + ".tmp")
     temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    temporary.replace(path)
+    for attempt in range(5):
+        try:
+            temporary.replace(path)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.2 * (attempt + 1))
 
 
 def check_openrouter_allowance(settings, output, completed_turns, total_turns):
@@ -190,10 +203,11 @@ def run(args):
     settings.explanation_provider = getattr(args, "explanation_provider", "same")
     settings.cf_history_mode = "official_test"
     settings.data_dir = (args.data_dir or settings.data_dir / "catalog").resolve()
-    # ReAct decisions and explanations have separate caps. Both apply to Groq
-    # and OpenRouter clients built from these settings.
+    # ReAct decisions and explanations have separate caps. Both apply to Groq,
+    # OpenRouter, and Ollama clients built from these settings.
     settings.max_output_tokens = getattr(args, "explanation_max_output_tokens", 2048)
     settings.react_max_output_tokens = getattr(args, "react_max_output_tokens", 512)
+    settings.candidate_count = getattr(args, "candidate_count", 12)
     requested_call_delay = getattr(args, "provider_call_delay", None)
     settings.provider_call_delay = (
         0 if args.mode == "ollama" else 60
@@ -660,6 +674,11 @@ def main():
         help="Minimum seconds between provider calls (default: 60 remote, 0 Ollama).",
     )
     parser.add_argument(
+        "--candidate-count", type=int, default=12,
+        help="Per-tool candidate volume; lower than the interactive default of 24 "
+        "because evaluation turns routinely chain several retrieval tools in one turn.",
+    )
+    parser.add_argument(
         "--delay", type=float, default=0, help="Seconds between recommendation turns."
     )
     parser.add_argument(
@@ -697,6 +716,8 @@ def main():
         parser.error("Explanation output allowance must be at least 512 tokens.")
     if args.judge_max_output_tokens < 128:
         parser.error("Judge output allowance must be at least 128 tokens.")
+    if args.candidate_count < 1:
+        parser.error("Candidate count must be at least 1.")
     try:
         run(args)
     except (ValueError, RuntimeError) as exc:
