@@ -483,8 +483,8 @@ def test_local_fallback_response_uses_catalog_candidates():
     assert "Used local retrieval" in response.notices[-1]
 
 
-def test_explanation_template_only_rejects_non_explanation_fallbacks():
-    from music_recommender.evaluate import explanation_template_only
+def test_safe_deterministic_recovery_rejects_provider_fallbacks():
+    from music_recommender.evaluate import safe_deterministic_recovery
     from music_recommender.schemas import Recommendation, RecommendationResponse, Track
 
     recommendation = Recommendation(
@@ -499,7 +499,16 @@ def test_explanation_template_only_rejects_non_explanation_fallbacks():
         notices=["Agent explanation unavailable (ValueError); used evidence templates."],
         mode="fallback",
     )
-    assert explanation_template_only(response)
-    assert not explanation_template_only(
+    assert safe_deterministic_recovery(response)
+    assert safe_deterministic_recovery(
+        response.model_copy(
+            update={
+                "notices": [
+                    "Agent did not finalize a ranking; used default ranking of retrieved candidates."
+                ]
+            }
+        )
+    )
+    assert not safe_deterministic_recovery(
         response.model_copy(update={"notices": ["Agent tool loop unavailable."]})
     )
