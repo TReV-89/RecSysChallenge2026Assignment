@@ -194,7 +194,10 @@ def run(args):
     # and OpenRouter clients built from these settings.
     settings.max_output_tokens = getattr(args, "explanation_max_output_tokens", 2048)
     settings.react_max_output_tokens = getattr(args, "react_max_output_tokens", 512)
-    settings.provider_call_delay = getattr(args, "provider_call_delay", 60)
+    requested_call_delay = getattr(args, "provider_call_delay", None)
+    settings.provider_call_delay = (
+        0 if args.mode == "ollama" else 60
+    ) if requested_call_delay is None else requested_call_delay
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     bundle = load_inputs(settings, output, args.sessions, args.seed)
@@ -623,7 +626,7 @@ def main():
         help="Evaluate only the first 1-8 turns per sampled session.",
     )
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--mode", choices=["groq", "openrouter"], default="groq")
+    parser.add_argument("--mode", choices=["groq", "openrouter", "ollama"], default="groq")
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument(
         "--prepared-dir", type=Path,
@@ -653,8 +656,8 @@ def main():
     parser.add_argument(
         "--provider-call-delay",
         type=float,
-        default=60,
-        help="Minimum seconds between calls to the same generation provider (default: 60).",
+        default=None,
+        help="Minimum seconds between provider calls (default: 60 remote, 0 Ollama).",
     )
     parser.add_argument(
         "--delay", type=float, default=0, help="Seconds between recommendation turns."
@@ -682,7 +685,9 @@ def main():
         help="Compute retrieval/diversity metrics only.",
     )
     args = parser.parse_args()
-    if args.sessions < 0 or args.delay < 0 or args.provider_call_delay < 0:
+    if args.sessions < 0 or args.delay < 0 or (
+        args.provider_call_delay is not None and args.provider_call_delay < 0
+    ):
         parser.error("Sessions and delays must be nonnegative.")
     if not 1 <= args.turns_per_session <= 8:
         parser.error("Turns per session must be between 1 and 8.")

@@ -4,7 +4,7 @@ For setup, prepared-data loading, no-judge runs, resuming, and metric interpreta
 see [Evaluation README](EVALUATION_README.md).
 
 FastAPI recommendation API backed by Chroma, local Qwen embeddings, LangGraph, LangChain tools,
-Pydantic and Groq or OpenRouter. The default Groq model is `openai/gpt-oss-20b`, which Groq
+Pydantic and Groq, OpenRouter, or local Ollama. The default Groq model is `openai/gpt-oss-20b`, which Groq
 lists on its free plan. Free usage requires a Groq account/key and is subject to
 account quotas. The application does not upgrade plans or switch models automatically.
 

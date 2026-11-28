@@ -74,9 +74,25 @@ def create_llm(settings, api_key: str):
             check_every_n_seconds=min(1, settings.provider_call_delay),
             max_bucket_size=1,
         )
-    if settings.llm_provider == "openrouter":
+    if settings.llm_provider in {"openrouter", "ollama"}:
         from langchain_openai import ChatOpenAI
 
+        if settings.llm_provider == "ollama":
+            return ChatOpenAI(
+                model=settings.ollama_model,
+                api_key="ollama",
+                base_url=settings.ollama_base_url,
+                temperature=0,
+                max_tokens=settings.max_output_tokens,
+                timeout=600,
+                max_retries=0,
+                use_responses_api=False,
+                rate_limiter=rate_limiter,
+                # Qwen3 otherwise spends most of this laptop's runtime on
+                # hidden thinking tokens for every ReAct/tool step. The agent
+                # already exposes its reasoning through bounded tool calls.
+                extra_body={"think": False},
+            )
         return ChatOpenAI(
             model=settings.openrouter_model,
             api_key=api_key,

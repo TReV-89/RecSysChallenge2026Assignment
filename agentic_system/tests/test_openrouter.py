@@ -48,6 +48,21 @@ def test_provider_call_delay_builds_a_shared_rate_limiter():
     assert llm.rate_limiter is not None
 
 
+def test_ollama_client_uses_the_local_openai_compatible_endpoint():
+    settings = Settings(
+        llm_provider="ollama",
+        ollama_model="qwen3:4b",
+        max_output_tokens=2048,
+    )
+    llm = create_llm(settings, settings.api_key())
+    assert llm.model_name == "qwen3:4b"
+    assert llm.openai_api_base == "http://localhost:11434/v1"
+    assert llm.max_tokens == 2048
+    assert llm.max_retries == 0
+    assert llm.extra_body == {"think": False}
+    assert settings.model_name == "qwen3:4b"
+
+
 def test_explanation_llm_uses_a_dedicated_openrouter_client_when_configured(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.setenv("OPEN_ROUTER_API_KEY", "second-key")

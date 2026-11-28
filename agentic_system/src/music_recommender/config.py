@@ -13,10 +13,12 @@ class Settings(BaseModel):
     cache_dir: Path = PROJECT_ROOT / ".cache"
     groq_model: str = "openai/gpt-oss-20b"
     groq_reasoning_effort: Literal["low", "medium", "high"] | None = None
-    llm_provider: Literal["groq", "openrouter"] = "groq"
+    llm_provider: Literal["groq", "openrouter", "ollama"] = "groq"
     explanation_provider: Literal["same", "openrouter"] = "openrouter"
     openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     openrouter_output_method: str = "function_calling"
+    ollama_model: str = "qwen3:4b"
+    ollama_base_url: str = "http://localhost:11434/v1"
     output_method: str = "json_schema"
     embedding_model: str = "Qwen/Qwen3-Embedding-0.6B"
     embedding_device: str = "cpu"
@@ -34,11 +36,17 @@ class Settings(BaseModel):
         """Read credentials only when needed; never store them in run manifests."""
         if self.llm_provider == "openrouter":
             return os.getenv("OPENROUTER_API_KEY") or os.getenv("OPEN_ROUTER_API_KEY") or ""
+        if self.llm_provider == "ollama":
+            return "ollama"  # Required by OpenAI clients; ignored by the local server.
         return os.getenv("GROQ_API_KEY", "")
 
     @property
     def model_name(self) -> str:
-        return self.openrouter_model if self.llm_provider == "openrouter" else self.groq_model
+        if self.llm_provider == "openrouter":
+            return self.openrouter_model
+        if self.llm_provider == "ollama":
+            return self.ollama_model
+        return self.groq_model
 
     @property
     def structured_output_method(self) -> str:
@@ -57,6 +65,8 @@ class Settings(BaseModel):
             or os.getenv("OPEN_ROUTER_MODEL")
             or "nvidia/nemotron-3-ultra-550b-a55b:free",
             openrouter_output_method=os.getenv("OPENROUTER_OUTPUT_METHOD") or "function_calling",
+            ollama_model=os.getenv("OLLAMA_MODEL", "qwen3:4b"),
+            ollama_base_url=os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
             groq_model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             groq_reasoning_effort=os.getenv("GROQ_REASONING_EFFORT") or None,
             output_method=os.getenv("GROQ_OUTPUT_METHOD", "json_schema"),

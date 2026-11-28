@@ -255,6 +255,44 @@ Each prediction may require several provider calls, so 300 predictions can mean
 well over 900 requests. Run it across quota-reset periods and resume from the
 same checkpoint. Keep judging disabled until recommendation generation finishes.
 
+## 7. Run locally with Ollama
+
+Ollama avoids Groq and OpenRouter quotas. Install Ollama, pull the model once,
+and verify it is listed:
+
+```powershell
+$ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
+& $ollama pull qwen3:4b
+& $ollama list
+```
+
+Then run a separate three-turn pilot. Use a new output folder because Ollama and
+Groq predictions are different experiments:
+
+```powershell
+$evaluationOutput = 'data/evaluations/workI-ollama-qwen3-4b-pilot'
+
+.\.venv-stable\Scripts\python.exe -u -m music_recommender.evaluate `
+  --sessions 1 `
+  --turns-per-session 3 `
+  --seed 42 `
+  --mode ollama `
+  --explanation-provider same `
+  --fallback-provider none `
+  --react-max-output-tokens 512 `
+  --explanation-max-output-tokens 2048 `
+  --provider-call-delay 0 `
+  --prepared-dir ../prepared-dataset-eda/data `
+  --no-judge `
+  --output $evaluationOutput
+```
+
+The default local model is `qwen3:4b`, configurable with `OLLAMA_MODEL`. Local
+inference has no API quota, but it is slower and its scores must be reported
+separately from Groq. Qwen's optional hidden thinking is disabled for these
+bounded tool calls to keep laptop inference practical. Complete the pilot
+before increasing to 100 sessions.
+
 Seed 42 makes sampling reproducible for the same dataset revision and sample size.
 The input snapshot is the definitive record of the sample used. Larger runs can
 take many hours or span provider quota resets. A ReAct turn has a variable number
