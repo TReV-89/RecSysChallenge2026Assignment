@@ -231,6 +231,7 @@ def test_nemotron_judge_is_separate_and_receives_no_labels(monkeypatch):
         "Generated response",
         "nvidia/nemotron-test",
         "judge-key",
+        max_tokens=256,
     )
     assert score.normalized == 0.625
 
@@ -336,6 +337,7 @@ def test_runner_saves_resumes_and_scores_without_regenerating(monkeypatch, tmp_p
     )
     run(args)
     assert built_settings[0].react_max_output_tokens == 512
+    assert built_settings[0].max_output_tokens == 2048
     assert len(calls) == 8
     run(args)
     assert len(calls) == 8  # No regenerated provider calls on resume.
@@ -353,6 +355,7 @@ def test_runner_saves_resumes_and_scores_without_regenerating(monkeypatch, tmp_p
 
     args.output = tmp_path / "fallback-run"
     args.allow_fallbacks = False
+    args.fallback_provider = "openrouter"
     fallback_requests.append(True)
     openrouter_failure_requests.append(True)
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-openrouter-key")

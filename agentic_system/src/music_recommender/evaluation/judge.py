@@ -34,7 +34,11 @@ class JudgeScore(StrictModel):
         return ((self.personalization + self.explanation_quality) / 2 - 1) / 4
 
 
-def judge_response(request, response: str, model: str, api_key: str) -> JudgeScore:
+def judge_response(
+    request, response: str, model: str, api_key: str, max_tokens: int = 512
+) -> JudgeScore:
+    if max_tokens < 128:
+        raise ValueError("Judge output allowance must be at least 128 tokens.")
     if not re.fullmatch(r"[a-zA-Z0-9._:/-]+", model) or "://" in model:
         raise ValueError("Supply an OpenRouter model ID, not a URL.")
     from ..agent import request_context
@@ -58,7 +62,7 @@ def judge_response(request, response: str, model: str, api_key: str) -> JudgeSco
             },
         ],
         "temperature": 0,
-        "max_tokens": 4096,
+        "max_tokens": max_tokens,
         "tools": [
             {
                 "type": "function",

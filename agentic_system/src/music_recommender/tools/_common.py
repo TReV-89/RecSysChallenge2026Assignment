@@ -4,17 +4,20 @@ import json
 
 from ..schemas import RetrievalResult
 
+MODEL_CANDIDATE_PREVIEW = 12
+MODEL_TAG_PREVIEW = 4
+
 
 def summarize_candidates(result: RetrievalResult) -> list[dict]:
-    """Compact, catalog-grounded view of a retrieval result for the model."""
+    """Bound the provider-visible preview while retaining full results locally."""
     return [
         {
             "track_id": candidate.track.track_id,
             "title": candidate.track.title,
             "artists": candidate.track.artists,
-            "tags": candidate.track.tags[:12],
+            "tags": candidate.track.tags[:MODEL_TAG_PREVIEW],
         }
-        for candidate in result.candidates
+        for candidate in result.candidates[:MODEL_CANDIDATE_PREVIEW]
     ]
 
 

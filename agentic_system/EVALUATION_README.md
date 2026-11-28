@@ -105,6 +105,9 @@ $evaluationOutput = 'data/evaluations/my-workI-pilot-01-three-turn'
   --seed 42 `
   --mode groq `
   --explanation-provider same `
+  --fallback-provider none `
+  --react-max-output-tokens 512 `
+  --explanation-max-output-tokens 2048 `
   --prepared-dir ../prepared-dataset-eda/data `
   --no-judge `
   --delay 60 `
@@ -115,9 +118,15 @@ Keep the terminal open. Successful turns print `Completed N/3 turns`.
 The runner saves each completed prediction before proceeding to the next turn.
 Do not run two processes against the same output directory. Concurrent runs also
 share the account's provider quota.
-The ReAct tool loop defaults to a 512-token output allowance to stay within
-Groq's request limits; explanation generation uses a separate 4096-token budget.
-The run manifest records both the Groq primary and OpenRouter fallback model.
+The ReAct tool loop is capped at 512 generated tokens per call; explanation
+generation has a separate 2,048-token cap. These caps apply whether the chosen
+provider is Groq or OpenRouter. They limit generated output, not input/prompt
+tokens, requests per day, or total tokens per day. Setting `--fallback-provider
+none` prevents a Groq failure from consuming OpenRouter quota. Because this run
+also uses `--no-judge`, it makes no OpenRouter calls.
+To bound input size, each retrieval tool shows the LLM at most 12 candidates and
+four tags per candidate. The full retrieved set remains local and is still merged,
+deduplicated, and scored by the deterministic ranker.
 This pilot evaluates only the first three turns of one sampled session; its score
 is a partial-session check, not a full eight-turn evaluation.
 
@@ -197,7 +206,7 @@ For a completed run, recompute the no-judge scores without regenerating predicti
 Scoring still requires all requested predictions; it does not drop failed turns.
 Use the session count and seed originally used for that output directory.
 
-## 6. Increase the evaluation size
+## 6. Choose a useful evaluation size
 
 Once the pilot completes, rerun the generation command with a new output folder:
 
@@ -212,6 +221,37 @@ Set `--turns-per-session 3` to evaluate only the first three turns of each
 selected session. This reduces provider calls but is not directly comparable to
 full-session metrics.
 
+The public test split contains **1,000 sessions and 8,000 turns** (eight turns
+per session). With your three-turn scope, the largest possible run contains
+3,000 evaluated turns.
+
+Use these sizes for the current three-turn protocol:
+
+| Purpose | Sessions | Evaluated turns | Interpretation |
+|---|---:|---:|---|
+| Pipeline check | 3-10 | 9-30 | Finds integration and formatting problems only |
+| Directional comparison | 100 | 300 | Reasonable first model comparison; inspect the session-bootstrap interval |
+| Stronger estimate | 300 | 900 | Recommended for a more stable score when quota permits |
+| Full three-turn benchmark | 1,000 (`--sessions 0`) | 3,000 | Exact score for the first-three-turn protocol |
+| Full official turn scope | 1,000 (`--sessions 0`, `--turns-per-session 8`) | 8,000 | Comparable turn coverage to the complete public test protocol |
+
+Start with **100 sessions × 3 turns (300 predictions)**. If two model versions
+are close or the bootstrap interval is wide, increase both runs to **300 sessions
+× 3 turns (900 predictions)** using the same seed and settings. Three turns per
+session can produce a useful score for that restricted protocol, but it cannot
+stand in for the full eight-turn result: later turns contain more dialogue context,
+and catalog/lexical diversity depend on the number of predictions.
+
+A bounded metric's worst-case 95% sampling margin based on independent session
+means is roughly ±9.8 percentage points at 100 sessions, ±5.7 at 300, and ±4.4
+at 500. The evaluator's session bootstrap is a better empirical uncertainty
+summary for the actual nDCG distribution. Provider randomness and shared users
+are not captured by that interval.
+
+Each prediction may require several provider calls, so 300 predictions can mean
+well over 900 requests. Run it across quota-reset periods and resume from the
+same checkpoint. Keep judging disabled until recommendation generation finishes.
+
 Seed 42 makes sampling reproducible for the same dataset revision and sample size.
 The input snapshot is the definitive record of the sample used. Larger runs can
 take many hours or span provider quota resets. A ReAct turn has a variable number
@@ -219,8 +259,9 @@ of requests; there is no fixed three-call cost per turn.
 
 ## Troubleshooting
 
-- **RateLimitError:** the evaluator tries the configured free OpenRouter model
-  after a Groq local fallback. If that model's allowance is low, the run stops
+- **RateLimitError:** with `--fallback-provider none`, the run checkpoints and
+  stops without spending OpenRouter quota. If OpenRouter fallback is explicitly
+  enabled and its allowance is low, the run stops
   with its completed checkpoint; resume the same command after the allowance resets.
   A larger between-turn delay may help with per-minute limits but cannot remove daily caps.
 - **BadRequestError / invalid explanation:** inspect `last_failure.json`. Tag

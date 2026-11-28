@@ -183,14 +183,16 @@ def load_inputs(settings, output, count, seed):
 def run(args):
     settings = Settings.from_env()
     turns_per_session = getattr(args, "turns_per_session", 8)
+    fallback_provider = getattr(args, "fallback_provider", "none")
     if not 1 <= turns_per_session <= 8:
         raise ValueError("Turn limit per session must be between 1 and 8.")
     settings.llm_provider = args.mode
     settings.explanation_provider = getattr(args, "explanation_provider", "same")
     settings.cf_history_mode = "official_test"
     settings.data_dir = (args.data_dir or settings.data_dir / "catalog").resolve()
-    # Twenty explanations need more space than the interactive five-track default.
-    settings.max_output_tokens = 4096
+    # ReAct decisions and explanations have separate caps. Both apply to Groq
+    # and OpenRouter clients built from these settings.
+    settings.max_output_tokens = getattr(args, "explanation_max_output_tokens", 2048)
     settings.react_max_output_tokens = getattr(args, "react_max_output_tokens", 512)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -243,8 +245,12 @@ def run(args):
             "input_hash": digest(bundle),
             "mode": args.mode,
             "turns_per_session": turns_per_session,
-            "fallback_provider": "openrouter" if args.mode == "groq" else None,
-            "fallback_model": settings.openrouter_model if args.mode == "groq" else None,
+            "fallback_provider": fallback_provider if args.mode == "groq" else None,
+            "fallback_model": (
+                settings.openrouter_model
+                if args.mode == "groq" and fallback_provider == "openrouter"
+                else None
+            ),
             "settings": settings.model_dump(mode="json"),
             "allow_fallbacks": args.allow_fallbacks,
             "source_hash": source_hash,
@@ -306,6 +312,42 @@ def run(args):
                 response = agent.invoke(
                     {"request": case.request, "notices": []}
                 )["response"]
+            if (
+                response.mode == "fallback"
+                and args.mode == "groq"
+                and fallback_provider == "none"
+            ):
+                if args.allow_fallbacks:
+                    response = local_fallback_response(
+                        settings,
+                        retriever,
+                        case.request,
+                        [*response.notices, "Provider fallback is disabled."],
+                    )
+                    used_local_fallback = True
+                else:
+                    reason = (
+                        "Groq failed and provider fallback is disabled; "
+                        "completed predictions remain checkpointed."
+                    )
+                    write_json(
+                        output / "run_status.json",
+                        {
+                            "status": "stopped",
+                            "reason": reason,
+                            "completed_turns": len(predictions),
+                            "total_turns": len(cases),
+                        },
+                    )
+                    write_json(
+                        output / "last_failure.json",
+                        {
+                            "session_id": case.session_id,
+                            "turn_number": case.turn_number,
+                            "notices": [*response.notices, reason],
+                        },
+                    )
+                    raise RuntimeError(reason)
             if (
                 response.mode == "fallback"
                 and args.mode == "groq"
@@ -522,6 +564,7 @@ def run(args):
             "predictions_hash": digest(predictions),
             "inputs_hash": digest(bundle),
             "normalization": "(score - 1) / 4; equal dimension weights",
+            "max_output_tokens": getattr(args, "judge_max_output_tokens", 512),
         }
         path = output / "judge_manifest.json"
         if path.exists() and json.loads(path.read_text()) != judge_manifest:
@@ -535,7 +578,11 @@ def run(args):
         for case in cases:
             if case.key not in judgments:
                 score = judge_response(
-                    case.request, by_key[case.key]["predicted_response"], args.judge_model, key
+                    case.request,
+                    by_key[case.key]["predicted_response"],
+                    args.judge_model,
+                    key,
+                    max_tokens=getattr(args, "judge_max_output_tokens", 512),
                 )
                 judgments[case.key] = score.model_dump()
                 append_checkpoint(
@@ -583,10 +630,24 @@ def main():
         help="Prepared dataset directory; only positive labeled training interactions are used.",
     )
     parser.add_argument("--explanation-provider", choices=["same", "openrouter"], default="same")
+    parser.add_argument(
+        "--fallback-provider",
+        choices=["none", "openrouter"],
+        default="none",
+        help="Optional provider fallback after Groq failure (default: none).",
+    )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--react-max-output-tokens", type=int, default=512,
-        help="Output-token allowance per ReAct call; explanations retain 4096 tokens.",
+        help="Output-token cap per ReAct tool-selection call (default: 512).",
+    )
+    parser.add_argument(
+        "--explanation-max-output-tokens", type=int, default=2048,
+        help="Output-token cap per explanation call (default: 2048).",
+    )
+    parser.add_argument(
+        "--judge-max-output-tokens", type=int, default=512,
+        help="Output-token cap per optional judge call (default: 512).",
     )
     parser.add_argument(
         "--delay", type=float, default=0, help="Seconds between recommendation turns."
@@ -620,6 +681,10 @@ def main():
         parser.error("Turns per session must be between 1 and 8.")
     if args.react_max_output_tokens < 256:
         parser.error("ReAct output allowance must be at least 256 tokens.")
+    if args.explanation_max_output_tokens < 512:
+        parser.error("Explanation output allowance must be at least 512 tokens.")
+    if args.judge_max_output_tokens < 128:
+        parser.error("Judge output allowance must be at least 128 tokens.")
     try:
         run(args)
     except (ValueError, RuntimeError) as exc:

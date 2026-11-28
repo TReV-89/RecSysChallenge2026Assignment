@@ -2,7 +2,7 @@
 
 from langchain_core.tools import tool
 
-from ._common import as_tool_content
+from ._common import MODEL_TAG_PREVIEW, as_tool_content
 
 
 def make_rank_tracks_tool(retriever, request, collected: list, result_box: dict):
@@ -36,7 +36,7 @@ def make_rank_tracks_tool(retriever, request, collected: list, result_box: dict)
                     "track_id": item.candidate.track.track_id,
                     "title": item.candidate.track.title,
                     "artists": item.candidate.track.artists,
-                    "tags": item.candidate.track.tags[:12],
+                    "tags": item.candidate.track.tags[:MODEL_TAG_PREVIEW],
                     "score": round(item.score, 4),
                 }
                 for item in ranked

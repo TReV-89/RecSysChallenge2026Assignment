@@ -14,6 +14,7 @@ from music_recommender.schemas import (
     Track,
 )
 from music_recommender.tools import build_tools
+from music_recommender.tools._common import summarize_candidates
 from music_recommender.tools.calculate_user_similarity import find_cf_neighbors
 
 
@@ -98,6 +99,29 @@ def test_tools_return_catalog_grounded_summaries_and_collect_results():
 
     with pytest.raises(ValueError, match="outside the retrieved candidates"):
         rank_candidates(result_box["retrieval"], request, ["invented"])
+
+
+def test_provider_candidate_preview_is_bounded_without_changing_retrieval_result():
+    candidates = [
+        Candidate(
+            track=Track(
+                track_id=f"t{index}",
+                title=f"Track {index}",
+                artists=["A"],
+                tags=[f"tag-{tag}" for tag in range(8)],
+            ),
+            query_score=0.9,
+            neighbor_score=0,
+            supporting_users=[],
+            source_ranks={"text": index + 1},
+        )
+        for index in range(24)
+    ]
+    result = RetrievalResult(query="calm", neighbors=[], candidates=candidates)
+    preview = summarize_candidates(result)
+    assert len(preview) == 12
+    assert all(len(item["tags"]) == 4 for item in preview)
+    assert len(result.candidates) == 24
 
 
 def test_search_tool_rejects_empty_query():
